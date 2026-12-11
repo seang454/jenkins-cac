@@ -1,0 +1,161 @@
+---
+- name: Configure Jenkins JCasC, Secrets, Docker Access & Pipelines
+  hosts: jenkins
+  become: true
+  vars:
+    jenkins_home: /var/lib/jenkins
+    jenkins_user: jenkins
+    jenkins_group: jenkins
+    jenkins_casc_dir: /var/lib/jenkins/casc_configs
+    jenkins_casc_file: /var/lib/jenkins/casc_configs/jenkins.yml
+    jenkins_env_dir: /etc/jenkins
+    jenkins_env_file: /etc/jenkins/casc.env
+    jenkins_port: 8080
+    jenkins_install_plugins: false
+    jenkins_required_plugins:
+      - configuration-as-code
+      - job-dsl
+      - git
+      - workflow-aggregator
+      - credentials-binding
+      - sonar
+      - pipeline-utility-steps
+
+  tasks:
+    - name: Verify required secret variables are provided
+      ansible.builtin.assert:
+        that:
+          - registry_user is defined and registry_user | length > 0
+          - registry_password is defined and registry_password | length > 0
+          - gitops_pat_token is defined and gitops_pat_token | length > 0
+          - argocd_password is defined and argocd_password | length > 0
+        fail_msg: "Copy group_vars/jenkins.yml.example to group_vars/jenkins.yml and fill in your secrets first."
+
+    - name: Check if docker group exists
+      ansible.builtin.getent:
+        database: group
+        key: docker
+      register: docker_group_check
+      failed_when: false
+
+    - name: Add jenkins user to docker group (fixes /var/run/docker.sock permission denied)
+      ansible.builtin.user:
+        name: "{{ jenkins_user }}"
+        groups: docker
+        append: true
+      when: docker_group_check.ansible_facts is defined
+      notify: restart jenkins
+
+    - name: Ensure Jenkins .ssh directory exists
+      ansible.builtin.file:
+        path: "{{ jenkins_home }}/.ssh"
+        state: directory
+        owner: "{{ jenkins_user }}"
+        group: "{{ jenkins_group }}"
+        mode: "0700"
+
+    - name: Ensure ed25519 SSH key exists for gitops-ssh credential in jenkins.yml
+      ansible.builtin.command:
+        cmd: "ssh-keygen -t ed25519 -N '' -f {{ jenkins_home }}/.ssh/id_ed25519 -C 'jenkins@a8s'"
+        creates: "{{ jenkins_home }}/.ssh/id_ed25519"
+      become_user: "{{ jenkins_user }}"
+
+    - name: Ensure /etc/jenkins directory exists
+      ansible.builtin.file:
+        path: "{{ jenkins_env_dir }}"
+        state: directory
+        owner: root
+        group: "{{ jenkins_group }}"
+        mode: "0750"
+
+    - name: Deploy protected JCasC secrets file (/etc/jenkins/casc.env)
+      ansible.builtin.template:
+        src: templates/casc.env.j2
+        dest: "{{ jenkins_env_file }}"
+        owner: "{{ jenkins_user }}"
+        group: "{{ jenkins_group }}"
+        mode: "0600"
+      no_log: true
+      notify: restart jenkins
+
+    - name: Ensure Jenkins JCasC directory exists
+      ansible.builtin.file:
+        path: "{{ jenkins_casc_dir }}"
+        state: directory
+        owner: "{{ jenkins_user }}"
+        group: "{{ jenkins_group }}"
+        mode: "0755"
+
+    - name: Deploy JCasC configuration (jenkins.yml)
+      ansible.builtin.copy:
+        src: JCasC/jenkins.yml
+        dest: "{{ jenkins_casc_file }}"
+        owner: "{{ jenkins_user }}"
+        group: "{{ jenkins_group }}"
+        mode: "0644"
+      notify: restart jenkins
+
+    - name: Optionally install required Jenkins plugins via jenkins-plugin-cli
+      ansible.builtin.command:
+        cmd: "jenkins-plugin-cli --plugin-download-directory {{ jenkins_home }}/plugins --plugins {{ jenkins_required_plugins | join(' ') }}"
+      when: jenkins_install_plugins | bool
+      register: plugin_install
+      failed_when: false
+      changed_when: plugin_install.rc == 0
+      notify: restart jenkins
+
+    - name: Ensure systemd drop-in directory for Jenkins exists
+      ansible.builtin.file:
+        path: /etc/systemd/system/jenkins.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Configure Jenkins systemd override for JCasC & EnvironmentFile
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/jenkins.service.d/casc.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Service]
+          EnvironmentFile={{ jenkins_env_file }}
+          Environment="CASC_JENKINS_CONFIG={{ jenkins_casc_file }}"
+      notify:
+        - reload systemd
+        - restart jenkins
+
+    - name: Flush handlers to apply systemd & Jenkins restart
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for Jenkins HTTP port to become ready
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ jenkins_port }}"
+        delay: 5
+        timeout: 180
+
+    - name: Print Jenkins SSH public key (optional, for GitHub Deploy Keys)
+      ansible.builtin.slurp:
+        src: "{{ jenkins_home }}/.ssh/id_ed25519.pub"
+      register: jenkins_ssh_pub
+
+    - name: Display completion summary
+      ansible.builtin.debug:
+        msg:
+          - "Jenkins JCasC deployed successfully!"
+          - "JCasC config : {{ jenkins_casc_file }}"
+          - "Secrets file : {{ jenkins_env_file }} (mode 0600)"
+          - "SSH pub key  : {{ jenkins_ssh_pub.content | b64decode | trim }}"
+
+  handlers:
+    - name: reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: restart jenkins
+      ansible.builtin.systemd:
+        name: jenkins
+        state: restarted
+        enabled: true

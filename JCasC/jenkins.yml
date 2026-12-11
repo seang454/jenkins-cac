@@ -1,0 +1,117 @@
+jenkins:
+  numExecutors: 4
+  labelString: "istad"
+
+unclassified:
+  globalLibraries:
+    libraries:
+      - name: "share_lib"
+        defaultVersion: "main"
+        retriever:
+          modernSCM:
+            scm:
+              git:
+                remote: "https://github.com/seang454/a8s-sharelib.git"
+                credentialsId: "gitops-micro-creds"
+
+  sonarGlobalConfiguration:
+    installations:
+      - name: "sonarqube"
+        serverUrl: "https://sonarqube-production.seang.shop"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          # Shared Registry Credentials (Harbor)
+          - usernamePassword:
+              scope: GLOBAL
+              id: "registry-credentials"
+              username: "${REGISTRY_USER}"
+              password: "${REGISTRY_PASSWORD}"
+
+          # Microservice Credentials
+          - string:
+              scope: GLOBAL
+              id: "infra-repo-url-micro"
+              secret: "https://github.com/seang454/a8s-blueprints.git"
+          - string:
+              scope: GLOBAL
+              id: "register-url-micro"
+              secret: "harbor-production.seang.shop/microservices-deployment"
+          - string:
+              scope: GLOBAL
+              id: "gitops-repo-url-micro"
+              secret: "https://github.com/seang454/gitops-microservice.git"
+          - usernamePassword:
+              scope: GLOBAL
+              id: "gitops-micro-creds"
+              username: "seang454"
+              password: "${GITOPS_PAT_TOKEN}"
+          - string:
+              scope: GLOBAL
+              id: "argocd-server-url"
+              secret: "argocd-production.seang.shop"
+          - usernamePassword:
+              scope: GLOBAL
+              id: "argocd-creds"
+              username: "admin"
+              password: "${ARGOCD_PASSWORD}"
+
+          # Monolithic Credentials
+          - string:
+              scope: GLOBAL
+              id: "infra-repo-url"
+              secret: "https://github.com/seang454/a8s-blueprints.git"
+          - string:
+              scope: GLOBAL
+              id: "gitops-repo-url"
+              secret: "https://github.com/seang454/gitops-monolithic.git"
+          - string:
+              scope: GLOBAL
+              id: "a8s-jenkins-callback-token"
+              secret: "${CALLBACK_SECRET_TOKEN}"
+          - string:
+              scope: GLOBAL
+              id: "DEFECTDOJO"
+              secret: "${DEFECTDOJO_API_TOKEN}"
+          - basicSSHUserPrivateKey:
+              scope: GLOBAL
+              id: "gitops-ssh"
+              username: "git"
+              privateKeySource:
+                directEntry:
+                  privateKey: "${readFile:/var/lib/jenkins/.ssh/id_ed25519}"
+
+jobs:
+  - script: |
+      def createPipeline = { String jobName, String repoUrl, String scriptPath ->
+        pipelineJob(jobName) {
+          definition {
+            cpsScm {
+              scm {
+                git {
+                  remote {
+                    url(repoUrl)
+                    credentials('gitops-micro-creds')
+                  }
+                  branch('*/main')
+                }
+              }
+              scriptPath(scriptPath)
+              lightweight(true)
+            }
+          }
+        }
+      }
+
+      // Microservice pipelines (inside a8s-blueprints)
+      createPipeline('deploy-service', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/microservice/jenkins/Jenkinsfile')
+      createPipeline('deploy-microservices', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/microservice/jenkins/Jenkinsfile-microservices')
+
+      // Monolithic pipelines (inside a8s-blueprints)
+      createPipeline('monolith-deploy-pipeline', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/monolithic/jenkins/monolith-deploy-pipeline.Jenkinsfile')
+      createPipeline('monolith-zip-deploy-pipeline', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/monolithic/jenkins/monolith-zip-deploy-pipeline.Jenkinsfile')
+      createPipeline('monolith-domain-pipeline', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/monolithic/jenkins/monolith-domain-pipeline.Jenkinsfile')
+      createPipeline('monolith-rollback-pipeline', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/monolithic/jenkins/monolith-rollback-pipeline.Jenkinsfile')
+      createPipeline('image-scan-pipeline', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/monolithic/jenkins/image-scan-pipeline.Jenkinsfile')

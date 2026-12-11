@@ -1,0 +1,4 @@
+# Never commit real inventory or secrets
+inventory.ini
+group_vars/jenkins.yml
+*.retry

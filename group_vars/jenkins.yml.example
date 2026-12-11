@@ -1,0 +1,13 @@
+# Copy this file to group_vars/jenkins.yml (gitignored) and fill in your real secrets.
+# Tip: You can also encrypt group_vars/jenkins.yml with: ansible-vault encrypt group_vars/jenkins.yml
+
+jenkins_port: 8080
+jenkins_install_plugins: false
+
+# Secrets injected into /etc/jenkins/casc.env (mode 0600, owned by jenkins:jenkins)
+registry_user: "admin"
+registry_password: "CHANGE_ME_HARBOR_PASSWORD"
+gitops_pat_token: "ghp_CHANGE_ME_GITHUB_PAT"
+argocd_password: "CHANGE_ME_ARGOCD_PASSWORD"
+callback_secret_token: "CHANGE_ME_RANDOM_CALLBACK_SECRET"
+defectdojo_api_token: "CHANGE_ME_DEFECTDOJO_API_V2_TOKEN"
