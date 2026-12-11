@@ -129,6 +129,12 @@
     - name: Flush handlers to apply systemd & Jenkins restart
       ansible.builtin.meta: flush_handlers
 
+    - name: Ensure Jenkins service is started
+      ansible.builtin.systemd:
+        name: jenkins
+        state: started
+        enabled: true
+
     - name: Wait for Jenkins HTTP port to become ready
       ansible.builtin.wait_for:
         host: 127.0.0.1

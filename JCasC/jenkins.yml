@@ -83,35 +83,40 @@ credentials:
                 directEntry:
                   privateKey: "${readFile:/var/lib/jenkins/.ssh/id_ed25519}"
 
+security:
+  globalJobDslSecurityConfiguration:
+    useScriptSecurity: false
+
 jobs:
   - script: |
-      def createPipeline = { String jobName, String repoUrl, String scriptPath ->
+      def pipelines = [
+        ['deploy-service', 'workloads/microservice/jenkins/Jenkinsfile'],
+        ['deploy-microservices', 'workloads/microservice/jenkins/Jenkinsfile-microservices'],
+        ['monolith-deploy-pipeline', 'workloads/monolithic/jenkins/monolith-deploy-pipeline.Jenkinsfile'],
+        ['monolith-zip-deploy-pipeline', 'workloads/monolithic/jenkins/monolith-zip-deploy-pipeline.Jenkinsfile'],
+        ['monolith-domain-pipeline', 'workloads/monolithic/jenkins/monolith-domain-pipeline.Jenkinsfile'],
+        ['monolith-rollback-pipeline', 'workloads/monolithic/jenkins/monolith-rollback-pipeline.Jenkinsfile'],
+        ['image-scan-pipeline', 'workloads/monolithic/jenkins/image-scan-pipeline.Jenkinsfile']
+      ]
+
+      for (entry in pipelines) {
+        def jobName = entry[0]
+        def scriptFile = entry[1]
         pipelineJob(jobName) {
           definition {
             cpsScm {
               scm {
                 git {
                   remote {
-                    url(repoUrl)
+                    url('https://github.com/seang454/a8s-blueprints.git')
                     credentials('gitops-micro-creds')
                   }
                   branch('*/main')
                 }
               }
-              scriptPath(scriptPath)
+              scriptPath(scriptFile)
               lightweight(true)
             }
           }
         }
       }
-
-      // Microservice pipelines (inside a8s-blueprints)
-      createPipeline('deploy-service', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/microservice/jenkins/Jenkinsfile')
-      createPipeline('deploy-microservices', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/microservice/jenkins/Jenkinsfile-microservices')
-
-      // Monolithic pipelines (inside a8s-blueprints)
-      createPipeline('monolith-deploy-pipeline', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/monolithic/jenkins/monolith-deploy-pipeline.Jenkinsfile')
-      createPipeline('monolith-zip-deploy-pipeline', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/monolithic/jenkins/monolith-zip-deploy-pipeline.Jenkinsfile')
-      createPipeline('monolith-domain-pipeline', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/monolithic/jenkins/monolith-domain-pipeline.Jenkinsfile')
-      createPipeline('monolith-rollback-pipeline', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/monolithic/jenkins/monolith-rollback-pipeline.Jenkinsfile')
-      createPipeline('image-scan-pipeline', 'https://github.com/seang454/a8s-blueprints.git', 'workloads/monolithic/jenkins/image-scan-pipeline.Jenkinsfile')

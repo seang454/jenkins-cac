@@ -4,6 +4,10 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
+# Alias for `just --list`
+list:
+    @just --list
+
 # Copy example inventory & secrets files if they don't exist yet
 init:
     @test -f inventory.ini || cp inventory.ini.example inventory.ini
