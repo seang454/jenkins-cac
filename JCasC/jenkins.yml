@@ -18,6 +18,8 @@ unclassified:
     installations:
       - name: "sonarqube"
         serverUrl: "https://sonarqube-production.seang.shop"
+        credentialsId: "sonarqube-token"
+        webhookSecretId: "sonarqube-webhook-secret"
 
 credentials:
   system:
@@ -75,6 +77,14 @@ credentials:
               scope: GLOBAL
               id: "DEFECTDOJO"
               secret: "${DEFECTDOJO_API_TOKEN}"
+          - string:
+              scope: GLOBAL
+              id: "sonarqube-token"
+              secret: "${SONARQUBE_TOKEN}"
+          - string:
+              scope: GLOBAL
+              id: "sonarqube-webhook-secret"
+              secret: "${SONARQUBE_WEBHOOK_SECRET}"
           - basicSSHUserPrivateKey:
               scope: GLOBAL
               id: "gitops-ssh"
