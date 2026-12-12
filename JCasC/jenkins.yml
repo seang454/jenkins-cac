@@ -6,7 +6,7 @@ unclassified:
   globalLibraries:
     libraries:
       - name: "share_lib"
-        defaultVersion: "main"
+        defaultVersion: "master"
         retriever:
           modernSCM:
             scm:
@@ -141,7 +141,7 @@ jobs:
                     url('https://github.com/seang454/a8s-blueprints.git')
                     credentials('gitops-micro-creds')
                   }
-                  branch('*/main')
+                  branch('*/master')
                 }
               }
               scriptPath(scriptFile)
