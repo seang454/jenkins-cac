@@ -109,10 +109,30 @@ jobs:
         ['image-scan-pipeline', 'workloads/monolithic/jenkins/image-scan-pipeline.Jenkinsfile']
       ]
 
+      // Parameters must be declared here too: a pipelineJob from cpsScm only learns the
+      // Jenkinsfile's parameters{} block AFTER its first run, so a freshly provisioned
+      // Jenkins would reject /buildWithParameters with "is not parameterized".
+      def jobParameters = [
+        'deploy-microservices': [
+          'USER_ID', 'WORKSPACE_ID', 'PROJECT_NAME', 'PLATFORM_DOMAIN', 'GITOPS_BRANCH',
+          'TARGET_CLUSTER', 'CHANGED_SERVICES', 'ENABLE_SONARQUBE_SCAN', 'UPLOAD_DEFECTDOJO',
+          'ENABLE_GITOPS_UPDATE'
+        ]
+      ]
+
       for (entry in pipelines) {
         def jobName = entry[0]
         def scriptFile = entry[1]
+        def params = jobParameters[jobName]
         pipelineJob(jobName) {
+          if (params) {
+            parameters {
+              params.each { p -> stringParam(p, '', '') }
+              if (jobName == 'deploy-microservices') {
+                textParam('SERVICES_JSON', '[]', 'JSON array of services to build and deploy')
+              }
+            }
+          }
           definition {
             cpsScm {
               scm {
