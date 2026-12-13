@@ -93,6 +93,17 @@ credentials:
                 directEntry:
                   privateKey: "${readFile:/var/lib/jenkins/.ssh/id_ed25519}"
 
+          # Supply-Chain Image Signing (Cosign)
+          - file:
+              scope: GLOBAL
+              id: "cosign-private-key"
+              fileName: "cosign.key"
+              secretBytes: "${COSIGN_PRIVATE_KEY_BASE64:-}"
+          - string:
+              scope: GLOBAL
+              id: "cosign-password"
+              secret: "${COSIGN_PASSWORD:-}"
+
 security:
   globalJobDslSecurityConfiguration:
     useScriptSecurity: false
@@ -116,7 +127,7 @@ jobs:
         'deploy-microservices': [
           'USER_ID', 'WORKSPACE_ID', 'PROJECT_NAME', 'PLATFORM_DOMAIN', 'GITOPS_BRANCH',
           'TARGET_CLUSTER', 'CHANGED_SERVICES', 'ENABLE_SONARQUBE_SCAN', 'UPLOAD_DEFECTDOJO',
-          'ENABLE_GITOPS_UPDATE'
+          'ENABLE_GITOPS_UPDATE', 'ENABLE_DAST_SCAN', 'DAST_TARGET_URL'
         ]
       ]
 

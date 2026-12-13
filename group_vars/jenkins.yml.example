@@ -13,3 +13,5 @@ callback_secret_token: "CHANGE_ME_RANDOM_CALLBACK_SECRET"
 defectdojo_api_token: "CHANGE_ME_DEFECTDOJO_API_V2_TOKEN"
 sonarqube_token: "squ_CHANGE_ME_GLOBAL_ANALYSIS_TOKEN"
 sonarqube_webhook_secret: "CHANGE_ME_SONARQUBE_WEBHOOK_SECRET"
+cosign_private_key_base64: ""   # Output of: base64 -w 0 cosign.key
+cosign_password: ""             # Passphrase entered during: cosign generate-key-pair
