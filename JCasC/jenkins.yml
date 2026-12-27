@@ -141,6 +141,9 @@ jobs:
               params.each { p -> stringParam(p, '', '') }
               if (jobName == 'deploy-microservices') {
                 textParam('SERVICES_JSON', '[]', 'JSON array of services to build and deploy')
+                // Must be a boolean: as text, "false" counts as true in the Jenkinsfile,
+                // so a normal deploy would tear the project down.
+                booleanParam('DESTROY_MODE', false, 'Remove this microservice project from GitOps and tear down its runtime resources')
               }
             }
           }
