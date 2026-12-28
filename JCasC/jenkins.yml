@@ -147,6 +147,22 @@ jobs:
               }
             }
           }
+          if (jobName == 'monolith-deploy-pipeline') {
+            // What A8S sends to deploy and to delete, with the defaults of the Jenkinsfile.
+            // Without this list every restart of Jenkins would make both fail.
+            parameters {
+              stringParam('OPERATION', 'deploy', 'deploy or delete')
+              ['USER_ID', 'WORKSPACE_ID', 'PROJECT_NAME', 'REPO_URL', 'TARGET_CLUSTER'].each { p -> stringParam(p, '', '') }
+              stringParam('BRANCH', 'main', '')
+              stringParam('ROOT_DIR', '.', '')
+              stringParam('APP_PORT', '3000', '')
+              stringParam('PLATFORM_DOMAIN', 'seang.shop', '')
+              stringParam('GITOPS_BRANCH', 'main', '')
+              textParam('ENV_JSON', '[]', '')
+              // Booleans, because the text "false" counts as true in the Jenkinsfile
+              ['ENABLE_SONARQUBE_SCAN', 'ENABLE_TRIVY_SCAN', 'UPLOAD_DEFECTDOJO', 'ENABLE_GITOPS_UPDATE'].each { p -> booleanParam(p, true, '') }
+            }
+          }
           definition {
             cpsScm {
               scm {
