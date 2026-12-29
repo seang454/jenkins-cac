@@ -41,8 +41,11 @@ Replace every `<...>` placeholder in `jenkins.yml` with your real values:
 In Jenkins UI (**Manage Jenkins → Plugins → Available plugins**), install:
 1. **Configuration as Code** (`configuration-as-code`)
 2. **Job DSL** (`job-dsl`)
+3. **SonarQube Scanner** (`sonar`)
 
-*(Or via terminal: `sudo jenkins-plugin-cli --plugins configuration-as-code job-dsl`)*
+Then check the plugins that normally come with "Install suggested plugins". The full list is in the [main README](../README.md#before-you-start-install-the-plugins).
+
+Restart Jenkins after installing, **before** you point it to `jenkins.yml`.
 
 ---
 

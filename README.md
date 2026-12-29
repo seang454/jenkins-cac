@@ -2,6 +2,33 @@
 
 Automates deploying [JCasC/jenkins.yml](JCasC/jenkins.yml), protected secrets (`/etc/jenkins/casc.env`), Docker socket permissions, SSH key generation, and systemd wiring on a bare-metal/VM Jenkins server.
 
+## Before You Start: Install the Plugins
+
+Install these by hand **before** you run the playbook, then restart Jenkins. Without them Jenkins can't read `jenkins.yml`, and it may not start.
+
+In Jenkins open **Manage Jenkins → Plugins → Available plugins** and search for the ID.
+
+**Always install these** (they are not part of "Install suggested plugins"):
+
+| Plugin | ID | Why it is needed |
+|---|---|---|
+| Configuration as Code | `configuration-as-code` | Reads `jenkins.yml` |
+| Job DSL | `job-dsl` | Creates the 7 pipeline jobs |
+| SonarQube Scanner | `sonar` | SonarQube server settings, scan and quality gate |
+
+**Check these under Installed plugins** (they normally come with "Install suggested plugins"; install any that are missing):
+
+| Plugin | ID | Why it is needed |
+|---|---|---|
+| Pipeline | `workflow-aggregator` | Runs every `Jenkinsfile` |
+| Pipeline: Groovy Libraries | `pipeline-groovy-lib` | Loads the shared library `share_lib` |
+| Git | `git` | Clones the repositories |
+| Credentials Binding | `credentials-binding` | Gives the pipelines their secrets |
+| Plain Credentials | `plain-credentials` | Stores tokens and the Cosign key file |
+| SSH Credentials | `ssh-credentials` | Stores the `gitops-ssh` key |
+| Timestamper | `timestamper` | `timestamps()` in the pipelines |
+| Workspace Cleanup | `ws-cleanup` | `cleanWs()` in the pipelines |
+
 ## Quick Start
 
 1. **Create your inventory** (gitignored):
@@ -24,4 +51,10 @@ Automates deploying [JCasC/jenkins.yml](JCasC/jenkins.yml), protected secrets (`
    ansible-playbook playbook.yml --ask-vault-pass
    ```
 
-> **Note:** Make sure the **Configuration as Code** (`configuration-as-code`) and **Job DSL** (`job-dsl`) plugins are installed in Jenkins (or set `jenkins_install_plugins: true` in `group_vars/jenkins.yml`).
+> **Note:** Keep `jenkins_install_plugins: false`. That option uses `jenkins-plugin-cli`, which normally comes only with the Docker image of Jenkins, and the playbook does not report it when the command fails.
+
+## After the First Run on a New Server
+
+1. **GitHub key:** the playbook prints an SSH public key at the end. Add it to the monolithic GitOps repository as a deploy key **with write access**.
+2. **A8S login:** create an API token in Jenkins (your user → **Security → API Token**), put it in `JENKINS_API_TOKEN` of the A8S backend settings, and restart the orchestrator service.
+3. **Check:** the 7 jobs are on the Dashboard, and the credentials are under **Manage Jenkins → Credentials**.
