@@ -53,6 +53,30 @@ In Jenkins open **Manage Jenkins → Plugins → Available plugins** and search 
 
 > **Note:** Keep `jenkins_install_plugins: false`. That option uses `jenkins-plugin-cli`, which normally comes only with the Docker image of Jenkins, and the playbook does not report it when the command fails.
 
+## Test the Connections
+
+The last stage of the playbook tests every service Jenkins needs. It runs on the Jenkins server as the `jenkins` user, with the logins that Jenkins received. It only logs in and reads; it never pushes or changes anything, and it never prints a secret.
+
+| Tested | What it proves |
+|---|---|
+| Jenkins | It started with `jenkins.yml`, and all pipelines exist |
+| SonarQube webhook | Jenkins listens for the results of SonarQube |
+| Docker | The `jenkins` user may use Docker |
+| Harbor | `registry_user` and `registry_password` work and may push to the project |
+| GitHub token | `gitops_pat_token` can write to the microservice GitOps repo and read the others |
+| GitHub SSH key | The deploy key can write to the monolithic GitOps repo |
+| SonarQube | `sonarqube_token` works |
+| Argo CD | `argocd_password` works |
+| DefectDojo | `defectdojo_api_token` works |
+
+Each line starts with `OK`, `FAIL` (with the reason) or `SKIP`. The playbook ends with an error if a line says `FAIL`; Jenkins itself is already configured then.
+
+To run only the tests, without changing or restarting Jenkins (run the whole playbook once first):
+
+```bash
+ansible-playbook playbook.yml --tags test
+```
+
 ## After the First Run on a New Server
 
 1. **GitHub key:** the playbook prints an SSH public key at the end. Add it to the monolithic GitOps repository as a deploy key **with write access**.

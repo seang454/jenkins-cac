@@ -20,8 +20,26 @@
       - credentials-binding
       - sonar
       - pipeline-utility-steps
+    # Used by the last stage, which tests the connections. The other addresses come from JCasC/jenkins.yml.
+    defectdojo_url: https://defectdojo-production.seang.shop
 
   tasks:
+    - name: Look for Jenkins on this server
+      ansible.builtin.command:
+        cmd: systemctl cat jenkins.service
+      register: jenkins_unit
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [test]
+
+    - name: Stop if Jenkins is not installed here
+      ansible.builtin.assert:
+        that: jenkins_unit.stdout is search('ExecStart=')
+        fail_msg: "Jenkins is not installed on {{ ansible_host | default(inventory_hostname) }}. Check the IP address in inventory.ini."
+        quiet: true
+      tags: [test]
+
     - name: Verify required secret variables are provided
       ansible.builtin.assert:
         that:
@@ -154,6 +172,72 @@
           - "JCasC config : {{ jenkins_casc_file }}"
           - "Secrets file : {{ jenkins_env_file }} (mode 0600)"
           - "SSH pub key  : {{ jenkins_ssh_pub.content | b64decode | trim }}"
+
+    # ---- Last stage: can Jenkins use every outside service? ----
+    # Run only this part with: ansible-playbook playbook.yml --tags test
+    - name: Install the connection check
+      ansible.builtin.copy:
+        src: files/check_connections.py
+        dest: /usr/local/bin/a8s-check-connections
+        owner: root
+        group: root
+        mode: "0755"
+      tags: [test]
+
+    - name: Write the addresses to check (no secrets in this file)
+      vars:
+        casc: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/JCasC/jenkins.yml') | from_yaml }}"
+        casc_credentials: "{{ casc.credentials.system.domainCredentials[0].credentials }}"
+        casc_texts: "{{ casc_credentials | selectattr('string', 'defined') | map(attribute='string') | items2dict(key_name='id', value_name='secret') }}"
+        casc_logins: "{{ casc_credentials | selectattr('usernamePassword', 'defined') | map(attribute='usernamePassword') | items2dict(key_name='id', value_name='username') }}"
+        job_pattern: "\\['([a-zA-Z0-9_-]+)', '[^']+Jenkinsfile"
+        check_config:
+          env_file: "{{ jenkins_env_file }}"
+          jenkins_home: "{{ jenkins_home }}"
+          jenkins_port: "{{ jenkins_port }}"
+          jobs: "{{ casc.jobs[0].script | regex_findall(job_pattern) }}"
+          registry: "{{ casc_texts['register-url-micro'] }}"
+          gitops_micro: "{{ casc_texts['gitops-repo-url-micro'] }}"
+          gitops_mono: "{{ casc_texts['gitops-repo-url'] }}"
+          read_repos:
+            - "{{ casc_texts['infra-repo-url-micro'] }}"
+            - "{{ casc.unclassified.globalLibraries.libraries[0].retriever.modernSCM.scm.git.remote }}"
+          ssh_key: "{{ jenkins_home }}/.ssh/id_ed25519"
+          sonarqube_url: "{{ casc.unclassified.sonarGlobalConfiguration.installations[0].serverUrl }}"
+          argocd: "{{ casc_texts['argocd-server-url'] }}"
+          argocd_user: "{{ casc_logins['argocd-creds'] }}"
+          defectdojo_url: "{{ defectdojo_url }}"
+      ansible.builtin.copy:
+        dest: "{{ jenkins_env_dir }}/check-connections.json"
+        owner: root
+        group: "{{ jenkins_group }}"
+        mode: "0640"
+        content: "{{ check_config | to_nice_json }}\n"
+      tags: [test]
+
+    - name: Test every connection as the jenkins user
+      ansible.builtin.command:
+        cmd: runuser -u {{ jenkins_user }} -- python3 /usr/local/bin/a8s-check-connections
+      register: connection_test
+      changed_when: false
+      failed_when: false
+      tags: [test]
+
+    - name: Show the result of the connection test
+      ansible.builtin.debug:
+        msg: "{{ connection_test.stdout_lines | default([]) + connection_test.stderr_lines | default([]) }}"
+      when: not ansible_check_mode
+      tags: [test]
+
+    - name: Stop if a connection does not work
+      ansible.builtin.assert:
+        that: connection_test.rc == 0
+        fail_msg: >-
+          Jenkins is configured, but some connections do not work. Fix the lines marked FAIL above
+          (most values are in group_vars/jenkins.yml), then run the playbook again.
+        success_msg: "Jenkins can use every service that was tested."
+      when: not ansible_check_mode
+      tags: [test]
 
   handlers:
     - name: reload systemd

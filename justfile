@@ -26,6 +26,10 @@ check:
 apply:
     ansible-playbook playbook.yml
 
+# Only test that Jenkins can use Harbor, GitHub, SonarQube, Argo CD and DefectDojo
+test:
+    ansible-playbook playbook.yml --tags test
+
 # Apply using an ansible-vault encrypted group_vars/jenkins.yml
 apply-vault:
     ansible-playbook playbook.yml --ask-vault-pass
